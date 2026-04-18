@@ -1,4 +1,4 @@
-OCAMLBUILDFLAGS=-cflags "-w +a-e-9-44-48" -use-menhir -menhir "menhir -v" -classic-display -use-ocamlfind -quiet -ocamlc ocamlc -ocamlopt ocamlopt
+OCAMLBUILDFLAGS=-cflags "-w +a-e-6-9-40-42-44-48-70,-alert,-deprecated" -use-menhir -menhir "menhir -v" -classic-display -use-ocamlfind -quiet -ocamlc ocamlc -ocamlopt ocamlopt
 COREFLAGS=-pkg core_kernel \
     -pkg ppx_compare,ppx_sexp_conv,ppx_hash \
     -pkg ppx_bin_prot \

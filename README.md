@@ -121,3 +121,15 @@ Open the following URL in your browser (websocket support required):
 
 Files: examples/Interactive/Chatterjee-Menezes.ubt
 ~~~~~
+
+## Quick Start (macOS)
+
+If you have already completed the installation, run examples with:
+
+~~~~~
+eval $(opam env --switch=gga)
+export UBT_PATH=/Users/mayiping/Downloads/gga-unbounded
+./ubt.native examples/Automatic/Chatterjee-Menezes.ubt
+~~~~~
+
+**Note:** The build required disabling some OCaml 4.14 warnings in the Makefile (`-w +a-e-6-9-40-42-44-48-70,-alert,-deprecated`). The `wsubt.native` (interactive web mode) is not built due to a linking issue; `ubt.native` (automated mode) works fine.
