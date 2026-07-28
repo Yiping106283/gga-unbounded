@@ -1,0 +1,9 @@
+(* The target X*Y is the pairing of the two public inputs. *)
+group_setting 3.
+
+sample X,Y.
+
+input [X] in G1.
+input [Y] in G2.
+
+win (U:GT) = (U = X*Y).

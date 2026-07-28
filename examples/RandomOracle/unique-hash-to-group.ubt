@@ -1,0 +1,14 @@
+(* Each modeled query has a distinct key, so H_i is a fresh indexed value. *)
+group_setting 3.
+
+sample X,Z.
+
+input [X] in G1.
+
+random_oracle H(Msg) : G2 unique.
+
+oracle oHash() =
+  sample H;
+  return [H] in G2.
+
+win (U:GT) = (U = Z).

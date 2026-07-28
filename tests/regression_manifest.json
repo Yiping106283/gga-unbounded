@@ -1,0 +1,22 @@
+[
+  {"file": "Chatterjee-Menezes.ubt", "expect": "proven", "slow": true},
+  {"file": "FullySPScombinedSignatureScheme_b_0.ubt", "expect": "proven", "slow": true},
+  {"file": "FullySPScombinedSignatureScheme_b_1.ubt", "expect": "proven", "slow": true},
+  {"file": "Insecure.ubt", "expect": "not_proven", "slow": true},
+  {"file": "J.Groth-Optimal-SPS.ubt", "expect": "proven", "slow": false},
+  {"file": "LRSW.ubt", "expect": "proven", "slow": false},
+  {"file": "MAC_DDH_CSS14_n1.ubt", "expect": "proven", "slow": false},
+  {"file": "MAC_DDH_CSS14_n2.ubt", "expect": "proven", "slow": false},
+  {"file": "MAC_DDH_CSS14_n3.ubt", "expect": "proven", "slow": false},
+  {"file": "MAC_GGM_CSS14_n1.ubt", "expect": "proven", "slow": false},
+  {"file": "MAC_GGM_CSS14_n2.ubt", "expect": "proven", "slow": false},
+  {"file": "MAC_GGM_CSS14_n3.ubt", "expect": "proven", "slow": false},
+  {"file": "OneTimeSPS_TCC14.ubt", "expect": "proven", "slow": false},
+  {"file": "Pointcheval_Assumption1.ubt", "expect": "proven", "slow": false},
+  {"file": "Pointcheval_Assumption2.ubt", "expect": "proven", "slow": false},
+  {"file": "Pointcheval_MultiMessageSSr_3.ubt", "expect": "proven", "slow": false},
+  {"file": "SPS_Abe_crypto_2014_TypeIII.ubt", "expect": "proven", "slow": true},
+  {"file": "SPS_IMDEA_PKC_2015_TypeIII.ubt", "expect": "proven", "slow": true},
+  {"file": "TCC14_TypeIII_EUF-CMA.ubt", "expect": "proven", "slow": true},
+  {"file": "TCC14_TypeIII_sEUF-CMA.ubt", "expect": "proven", "slow": true}
+]

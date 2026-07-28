@@ -1,0 +1,56 @@
+[
+  {
+    "file": "declaration-only.ubt",
+    "path": "examples/RandomOracle/declaration-only.ubt",
+    "expect": "unknown",
+    "slow": false
+  },
+  {
+    "file": "gt-target-safe.ubt",
+    "path": "examples/RandomOracle/gt-target-safe.ubt",
+    "expect": "proven",
+    "slow": false
+  },
+  {
+    "file": "gt-target-attack.ubt",
+    "path": "examples/RandomOracle/gt-target-attack.ubt",
+    "expect": "not_proven",
+    "slow": false
+  },
+  {
+    "file": "unique-hash-to-group.ubt",
+    "path": "examples/RandomOracle/unique-hash-to-group.ubt",
+    "expect": "proven_in_fragment",
+    "slow": false
+  },
+  {
+    "file": "invalid-hidden-unique-ro.ubt",
+    "path": "examples/RandomOracle/invalid-hidden-unique-ro.ubt",
+    "expect": "unknown",
+    "slow": false
+  },
+  {
+    "file": "Gong-Waters-Wee-Wu-2026-B1.ubt",
+    "path": "examples/RandomOracle/Gong-Waters-Wee-Wu-2026-B1.ubt",
+    "expect": "proven_in_fragment",
+    "slow": true
+  },
+  {
+    "file": "Gong-Waters-Wee-Wu-2026-B1-invalid-root.ubt",
+    "path": "examples/RandomOracle/Gong-Waters-Wee-Wu-2026-B1-invalid-root.ubt",
+    "expect": "not_proven",
+    "slow": true
+  },
+  {
+    "file": "Gong-Waters-Wee-Wu-2026-B2.ubt",
+    "path": "examples/RandomOracle/Gong-Waters-Wee-Wu-2026-B2.ubt",
+    "expect": "proven_in_fragment",
+    "slow": true
+  },
+  {
+    "file": "Gong-Waters-Wee-Wu-2026-B3.ubt",
+    "path": "examples/RandomOracle/Gong-Waters-Wee-Wu-2026-B3.ubt",
+    "expect": "proven_in_fragment",
+    "slow": true
+  }
+]

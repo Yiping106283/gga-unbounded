@@ -11,7 +11,7 @@ type inv = NoInv | Inv [@@deriving compare, sexp]
 
 (* group settings *)
 
-type group_name = G1 | G2[@@deriving compare, sexp, hash]
+type group_name = G1 | G2 | GT[@@deriving compare, sexp, hash]
 type group_setting = I | II | III[@@deriving compare, sexp]
 type ty = Fp | GroupName of group_name[@@deriving compare, sexp]
 

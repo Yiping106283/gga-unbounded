@@ -39,6 +39,10 @@ rule lex = parse
   | "_"      { UNDERSCORE }
   | "'"      { QUOTE }
   | "group_setting" { GROUPSETTING }
+  | "random_oracle" { RANDOM_ORACLE }
+  | "Msg"           { MESSAGE }
+  | "param"         { PARAM }
+  | "unique"        { UNIQUE }
 
   | "return" { RETURN }
   | "input"  { INP }
@@ -61,6 +65,7 @@ rule lex = parse
 
   | "G1"             { GROUP(G1) }
   | "G2"             { GROUP(G2) }
+  | "GT"             { GROUP(GT) }
 
   | "Fp"             { FIELD }
   | ['o']chars* as s { ONAME s }

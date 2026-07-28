@@ -4,6 +4,9 @@ open Watom
 open Wconstrs
 open Wrules
 open Util
+open Experiment
+
+exception Unsupported_fragment of string
 
 (* ** FIXME : Get rid of this *)
 
@@ -59,6 +62,10 @@ type eval_state = {
   es_inputs   : (poly * group_name) list;
   es_varnames : string list;
   es_uvars    : atom list;
+  es_gparams  : atom list;
+
+  es_rodefs   : random_oracle_decl list;
+  es_onames   : string list;
 
   es_odefs    : ((poly * group_name) list) option;  (* oracle return values *)
   es_oparams  : (string * ty) list;
@@ -73,6 +80,9 @@ let empty_eval_state = {
   es_inputs   = [];
   es_varnames = [];
   es_uvars    = [];
+  es_gparams  = [];
+  es_rodefs   = [];
+  es_onames   = [];
   es_odefs    = None;
   es_oparams  = [];
   es_orvars   = [];
@@ -114,6 +124,13 @@ let uvars_sum (s : sum) =
 
 let used_uvars_poly p = Map.fold p.poly_map ~init:[] ~f:(fun ~key:s ~data:_ l -> l @ (uvars_sum s))
 
+let ipoly_to_gpoly gparams p =
+  List.fold_left gparams ~init:p ~f:(fun p' v ->
+      Map.fold p'.poly_map
+        ~init:SP.zero
+        ~f:(fun ~key:s ~data:c p'' ->
+            SP.(p'' +! mk_poly [(c, uvar_to_param s v)])))
+
 (* ** Well-formedness checking
  * ----------------------------------------------------------------------- *)
 
@@ -127,7 +144,15 @@ let ensure_vars_defined used defined =
    ~f: (fun var -> if not (L.mem ~equal:String.equal defined var) then
                      failwith (fsprintf "used variable %s undefined (add sample X)" var))
 
-let ensure_oracle_valid estate ovarnames used =
+let declared_oracle_names estate =
+  estate.es_onames @ List.map estate.es_rodefs ~f:(fun ro -> ro.ro_name)
+
+let ensure_oracle_name_fresh estate oname =
+  if List.mem (declared_oracle_names estate) oname ~equal:String.equal then
+    failwith (F.sprintf "Oracle name %s is already defined." oname)
+
+let ensure_oracle_valid estate oname ovarnames used =
+  ensure_oracle_name_fresh estate oname;
   if not (unique ovarnames ~equal:String.equal) then
     failwith "Oracle reuses names for arguments/sampled variables.";
   if Option.is_some estate.es_odefs then
@@ -144,7 +169,8 @@ let ensure_winning_valid estate choices used =
 (* ** Interpret add oracle
  * ----------------------------------------------------------------------- *)
 
-let ipoly_to_opoly params p =
+let ipoly_to_opoly gparams params p =
+  let p = ipoly_to_gpoly gparams p in
   let add_param p' (v,ty) =
      match ty with
      | Fp ->
@@ -158,23 +184,28 @@ let ipoly_to_opoly params p =
   in
   L.fold_left params ~init:p ~f:add_param
 
-let interp_add_oracle params orvars fs estate =
+let interp_add_oracle oname params orvars fs estate =
   let varnames =
     estate.es_varnames @
     L.map orvars ~f:atom_name @
     L.map params ~f:(fun (v,_) -> atom_name v)
   in
   let used_vars = L.map (L.concat_map fs ~f:(fun (p,_) -> used_uvars_poly p)) ~f:atom_name in
-  ensure_oracle_valid estate varnames used_vars;
+  ensure_oracle_valid estate oname varnames used_vars;
   let od =
-    Some (L.map fs ~f:(fun (p, gid) -> (ipoly_to_opoly params p,gid)))
+    Some (L.map fs ~f:(fun (p, gid) -> (ipoly_to_opoly estate.es_gparams params p,gid)))
   in
   if Option.is_some estate.es_odefs then failwith "At most one oracle definition supported";
   { estate with
     es_odefs    = od;
     es_oparams  = L.map params ~f:(fun (p,gid) -> (atom_name p,gid));
     es_orvars   = orvars;
+    es_onames   = estate.es_onames @ [oname];
     es_varnames = varnames }
+
+let interp_add_random_oracle ro estate =
+  ensure_oracle_name_fresh estate ro.ro_name;
+  { estate with es_rodefs = estate.es_rodefs @ [ro] }
 
 
 (* ** Interpret winning condition
@@ -225,11 +256,48 @@ let index_sum s i orvars oparams =
   in
   mk_sum (s.sum_ivarsK @ [(i, Ivar.Set.empty)]) s.sum_summand
 
+let polys_in_group entries gid =
+  List.filter_map entries ~f:(fun (p, g) ->
+      if equal_group_name g gid then Some p else None)
+
+let cross_polys left right =
+  List.concat_map left ~f:(fun p ->
+      List.map right ~f:(fun q -> SP.(p *! q)))
+
+let group_sources estate gid =
+  let oracle_outputs = Option.value estate.es_odefs ~default:[] in
+  if not (equal_group_name gid GT) then
+    polys_in_group estate.es_inputs gid,
+    polys_in_group oracle_outputs gid
+  else begin
+    if not (Option.value_map estate.es_gs ~default:false
+              ~f:(fun gs -> equal_group_setting gs III)) then
+      raise (Unsupported_fragment
+               "explicit GT goals currently require a Type III group setting");
+    let g1_inputs = SP.one :: polys_in_group estate.es_inputs G1 in
+    let g2_inputs = SP.one :: polys_in_group estate.es_inputs G2 in
+    let g1_outputs = polys_in_group oracle_outputs G1 in
+    let g2_outputs = polys_in_group oracle_outputs G2 in
+    if not (List.is_empty g1_outputs) && not (List.is_empty g2_outputs) then
+      raise (Unsupported_fragment
+               ("GT lowering with oracle outputs in both G1 and G2 needs " ^
+                "two-query-index pairing products"));
+    let paired_inputs =
+      cross_polys g1_inputs g2_inputs
+      |> List.filter ~f:(fun p -> not (equal_poly p SP.one))
+    in
+    let paired_outputs =
+      cross_polys g1_inputs g2_outputs @ cross_polys g1_outputs g2_inputs
+    in
+    polys_in_group estate.es_inputs GT @ paired_inputs,
+    polys_in_group oracle_outputs GT @ paired_outputs
+  end
+
 let iconds_to_wconds conds choices estate =
   let trans_cond c =
     let new_poly =
       L.fold_left estate.es_oparams
-        ~init:c.constr_poly
+        ~init:(ipoly_to_gpoly estate.es_gparams c.constr_poly)
         ~f:(fun p (v,group) ->
               match group with
               | Fp ->
@@ -264,14 +332,7 @@ let iconds_to_wconds conds choices estate =
           { estate with es_oparams = estate.es_oparams @ [(atom_name v, Fp)] },
          lcombshapes)
        | (v, GroupName gid) ->
-          let (inputs,_) = L.filter estate.es_inputs ~f:(fun (_,g) -> equal_group_name g gid)
-                          |> L.unzip in
-          let outputs = match estate.es_odefs with
-            | Some od -> let (out,_) = L.filter od ~f:(fun (_,g) -> equal_group_name g gid)
-                                       |> L.unzip in
-                         out
-            | None -> []
-          in
+          let inputs, outputs = group_sources estate gid in
           let used_params = (L.map estate.es_oparams ~f:(fun (p,_) -> p)) in
           let params = fresh_params ((L.length inputs)+1) used_params in
           let lcomb_inputs = L.map2_exn (SP.one :: inputs) params
@@ -302,7 +363,9 @@ let iconds_to_wconds conds choices estate =
 type cmd =
   | GroupSetting of group_setting
   | AddSamplings of atom list
+  | AddParameters of atom list
   | AddInput     of poly list * group_name
+  | AddRandomOracle of random_oracle_decl
   | AddOracle    of string * (atom * ty) list * (atom list) * (poly * group_name) list
   | SetWinning   of (atom * ty) list * conj
 
@@ -319,7 +382,15 @@ let eval_cmd estate cmd =
     ensure_vars_fresh varnames estate.es_varnames;
     { estate with es_uvars = estate.es_uvars @ vars; es_varnames = estate.es_varnames @ varnames }
 
+  | AddParameters(vars),None ->
+    let varnames = List.map vars ~f:atom_name in
+    ensure_vars_fresh varnames estate.es_varnames;
+    { estate with
+      es_gparams = estate.es_gparams @ vars;
+      es_varnames = estate.es_varnames @ varnames }
+
   | AddInput(fs,gid), None ->
+    let fs = List.map fs ~f:(ipoly_to_gpoly estate.es_gparams) in
     let used_vars = L.concat (L.map fs ~f:(fun p -> used_uvars_poly p)) in
     let used_varnames = L.map used_vars ~f:atom_name in
     ensure_vars_defined used_varnames (L.map estate.es_uvars ~f:atom_name);
@@ -328,8 +399,11 @@ let eval_cmd estate cmd =
       es_inputs   = estate.es_inputs @ (L.map fs ~f:(fun p -> (p, gid)));
     }
 
-  | AddOracle(_,params,orvars,fs), None ->
-    interp_add_oracle params orvars fs estate
+  | AddRandomOracle(ro), None ->
+    interp_add_random_oracle ro estate
+
+  | AddOracle(oname,params,orvars,fs), None ->
+    interp_add_oracle oname params orvars fs estate
 
   | SetWinning(choices,conds), None ->
     let used_vars = L.map (L.concat_map conds.conj_constrs ~f:(fun c -> used_uvars_poly c.constr_poly)) ~f:atom_name in
@@ -370,8 +444,8 @@ let knowledge estate =
   in
   let uone = mk_monom [] |> mon2umon in
   let advMsets_init = { sm_glob = [ uone ]; sm_orcl = []; tm_glob = []; tm_orcl = []; } in
-  let oracle_outputs = match estate.es_odefs with | Some od -> od | _ -> assert false in
-  L.fold_left (estate.es_inputs @ oracle_outputs)
+  let oracle_outputs = Option.value estate.es_odefs ~default:[] in
+  let advMsets1, advMsets2 = L.fold_left (estate.es_inputs @ oracle_outputs)
    ~init:(advMsets_init, advMsets_init)
    ~f:(fun (advMsets1, advMsets2) (p,group) ->
      let monomials = L.map (mons p) ~f:add_index_to_orvars in
@@ -382,30 +456,96 @@ let knowledge estate =
      | G2, Some II  -> (update advMsets1 non_recur recur, update advMsets2 non_recur recur)
      | G2, Some III -> (advMsets1, update advMsets2 non_recur recur)
      | G2, _ -> failwith "G2 cannot be defined in Type I setting"
+     | GT, _ -> (advMsets1, advMsets2)
    )
-  |> (fun (advMsets1, advMsets2) -> { g1 = advMsets1; g2 = advMsets2; })
+  in
+  let uses_gt =
+    List.exists estate.es_lcombs ~f:(fun (g, _) -> equal_group_name g GT) ||
+    List.exists (estate.es_inputs @ oracle_outputs)
+      ~f:(fun (_, g) -> equal_group_name g GT)
+  in
+  let advMsetsT =
+    if not uses_gt then advMsets_init
+    else
+      let gt_inputs, gt_outputs = group_sources estate GT in
+      List.fold_left (gt_inputs @ gt_outputs) ~init:advMsets_init
+        ~f:(fun advMsets p ->
+            let monomials = List.map (mons p) ~f:add_index_to_orvars in
+            let non_recur =
+              List.filter monomials ~f:(fun m -> List.is_empty (hvars m))
+            in
+            let recur =
+              List.filter monomials ~f:(fun m -> not (List.is_empty (hvars m)))
+            in
+            update advMsets non_recur recur)
+  in
+  { g1 = advMsets1; g2 = advMsets2; gt = advMsetsT; }
 
-let lcombs_g1g2 lcombs =
+let lcombs_g1g2gt lcombs =
   L.fold_left lcombs
-   ~init:(None, None)
-   ~f:(fun (lcomb1, lcomb2) (gid, p) ->
+   ~init:(None, None, None)
+   ~f:(fun (lcomb1, lcomb2, lcombT) (gid, p) ->
        match gid with
        | G1 ->
          begin match lcomb1 with
-           | None -> (Some p, lcomb2)
-           | Some _ -> (lcomb1, lcomb2)
+           | None -> (Some p, lcomb2, lcombT)
+           | Some _ -> (lcomb1, lcomb2, lcombT)
          end
        | G2 ->
          begin match lcomb2 with
-           | None -> (lcomb1, Some p)
-           | Some _ -> (lcomb1, lcomb2)
+           | None -> (lcomb1, Some p, lcombT)
+           | Some _ -> (lcomb1, lcomb2, lcombT)
+         end
+       | GT ->
+         begin match lcombT with
+           | None -> (lcomb1, lcomb2, Some p)
+           | Some _ -> (lcomb1, lcomb2, lcombT)
          end
      )
 
+let validate_random_oracle_lowering estate =
+  let outputs = Option.value estate.es_odefs ~default:[] in
+  List.iter estate.es_rodefs ~f:(fun ro ->
+      match ro.ro_discipline with
+      | Lazy_table ->
+        raise (Unsupported_fragment
+                 (F.sprintf
+                    "random oracle %s requires general lazy-table lowering; use 'unique' only when the security game guarantees distinct query keys"
+                    ro.ro_name))
+      | Unique_queries ->
+        let gid =
+          match ro.ro_codomain with
+          | Group gid -> gid
+          | _ ->
+            raise (Unsupported_fragment
+                     (F.sprintf
+                        "unique-query lowering currently supports only hash-to-group codomains, but %s returns %s"
+                        ro.ro_name (string_of_sort ro.ro_codomain)))
+        in
+        let sampled =
+          List.find estate.es_orvars ~f:(fun v ->
+              String.equal (atom_name v) ro.ro_name)
+          |> Option.value_exn
+               ~message:(F.sprintf
+                   "unique random oracle %s must be represented by an ordinary-oracle sample with the same name"
+                   ro.ro_name)
+        in
+        let public_output = SP.of_atom sampled in
+        if not (List.exists outputs ~f:(fun (p, g) ->
+            equal_group_name g gid && equal_poly p public_output)) then
+          raise (Unsupported_fragment
+                   (F.sprintf
+                      "unique random oracle %s must expose its sampled value as a public %s oracle output"
+                      ro.ro_name (string_of_sort (Group gid)))))
+
+let cmds_have_random_oracle cmds =
+  List.exists cmds ~f:(function AddRandomOracle _ -> true | _ -> false)
+
 let eval_cmds cmds =
   let es = L.fold_left cmds ~init:empty_eval_state ~f:eval_cmd in
+  validate_random_oracle_lowering es;
   match es.es_mwcond with
-  | Some constraints -> constraints, knowledge es, (lcombs_g1g2 es.es_lcombs)
+  | Some constraints -> constraints, knowledge es, (lcombs_g1g2gt es.es_lcombs)
   | None             -> failwith "No winning constraints"
 
 

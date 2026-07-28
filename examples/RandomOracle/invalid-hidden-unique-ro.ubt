@@ -1,0 +1,14 @@
+(* Invalid: H is public in the ROM, so it must be exposed by the fused oracle. *)
+group_setting 3.
+
+sample X,Z.
+
+input [X] in G1.
+
+random_oracle H(Msg) : G2 unique.
+
+oracle oHash() =
+  sample H;
+  return [X*H] in G2.
+
+win (U:GT) = (U = Z).

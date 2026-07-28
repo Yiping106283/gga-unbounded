@@ -1,0 +1,15 @@
+(* Parser/type-checking smoke test for the new RO surface declaration. *)
+group_setting 3.
+
+sample V,W.
+
+input [V,W] in G1.
+
+random_oracle H(Msg) : G2.
+
+oracle o1(M:G2) =
+  sample R;
+  return [R, M*V + R + W] in G2.
+
+win (wM:G2, wR:G2, wS:G2) =
+  (forall i: wM <> M_i /\ wS = V*wM + wR + W).

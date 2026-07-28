@@ -4,6 +4,7 @@
   open Util
   open Abbrevs
   open Eval
+  open Experiment
 %}
 
 %token EOF
@@ -13,6 +14,10 @@
 %token COLON
 %token LAND
 %token GROUPSETTING
+%token RANDOM_ORACLE
+%token MESSAGE
+%token PARAM
+%token UNIQUE
 
 %token LBRACK
 %token RBRACK
@@ -148,6 +153,23 @@ param_type :
 | FIELD { Fp }
 ;
 
+ro_sort :
+| MESSAGE { Message }
+| FIELD { Scalar }
+| s = GROUP { Group(s) }
+;
+
+ro_name :
+| s = UVAR { s }
+| s = ONAME { s }
+| s = ID { s }
+;
+
+ro_discipline :
+| { Lazy_table }
+| UNIQUE { Unique_queries }
+;
+
 samp_vars :
 | SAMP; vs = separated_nonempty_list(COMMA,UVAR)
   { L.map vs ~f:mk_uvar }
@@ -172,8 +194,14 @@ cmd :
   { GroupSetting(match i with 1 -> I | 2 -> II | 3 -> III | _ -> failwith "invalid group setting") }
 | vs = samp_vars; DOT
   { AddSamplings(vs) }
+| PARAM; vs = separated_nonempty_list(COMMA,UVAR); DOT
+  { AddParameters(L.map vs ~f:mk_param) }
 | INP; LBRACK; ps = separated_nonempty_list(COMMA,poly); RBRACK; IN; g = GROUP; DOT
   { AddInput(ps,g) }
+| RANDOM_ORACLE; name = ro_name; LPAR;
+  domain = separated_nonempty_list(COMMA,ro_sort); RPAR; COLON;
+  codomain = ro_sort; discipline = ro_discipline; DOT
+  { AddRandomOracle(make_random_oracle name domain codomain discipline) }
 | ORACLE; oname = ONAME; LPAR; params = separated_list(COMMA,typed_var); RPAR;
   EQ; ouvar = list(samp_vars_orcl);
   RETURN; ps = separated_list(COMMA,polys_group); DOT

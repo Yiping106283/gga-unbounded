@@ -1,0 +1,32 @@
+(*
+  Gong--Waters--Wee--Wu, Threshold Batched IBE, Appendix D.
+
+  Fixed batch bound B = 1.  We split the challenge-label key query from all
+  other (distinct-label) key queries. HZ is the challenge-label hash value;
+  H_i is the hash value at non-challenge query index i.
+
+  The final inequality is F_*(D) <> 0, i.e. the challenge identity D is not a
+  root of the polynomial associated with the challenge-label key query.
+*)
+
+group_setting 3.
+
+sample T,W,A,S,HZ.
+param D,F0,F1.
+
+(* L1 from Lemma D.5. *)
+input [1,T,W,A,W*T,S,S*W*(T-D)] in G1.
+
+(* Public powers of tau, challenge RO value, and challenge-label key. *)
+input [1,T,HZ,A*HZ + W*(F0 + F1*T)] in G2.
+
+(* The game permits at most one key-computation query per batch label. *)
+random_oracle H(Msg) : G2 unique.
+
+(* L2,1 and L2,3 for every non-challenge query index i. *)
+oracle oKey(b0:Fp,b1:Fp) =
+  sample H;
+  return [H, A*H + W*(b0 + b1*T)] in G2.
+
+(* Ask whether the masking exponent S*A*HZ is computable in GT. *)
+win (U:GT) = (U = S*A*HZ /\ F0 + F1*D <> 0).

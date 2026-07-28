@@ -192,11 +192,13 @@ type advMsets = {
 type advK = {
   g1 : advMsets;
   g2 : advMsets;
+  gt : advMsets;
 }
 
 let adv_sets advK = function
   | G1 -> advK.g1
   | G2 -> advK.g2
+  | GT -> advK.gt
 
 (* ** Make ivars distinct *)
 
@@ -1745,7 +1747,8 @@ let monomial_candidates (p : poly) (advK : advK) =
                   |> L.dedup_and_sort ~compare:compare_monom
   in
   let advK_monomials = (advK.g1.sm_glob @ advK.g1.sm_orcl @ advK.g1.tm_glob @ advK.g1.tm_orcl @
-                       advK.g2.sm_glob @ advK.g2.sm_orcl @ advK.g2.tm_glob @ advK.g2.tm_orcl)
+                       advK.g2.sm_glob @ advK.g2.sm_orcl @ advK.g2.tm_glob @ advK.g2.tm_orcl @
+                       advK.gt.sm_glob @ advK.gt.sm_orcl @ advK.gt.tm_glob @ advK.gt.tm_orcl)
                        |> L.map ~f:umon2mon |> L.dedup_and_sort ~compare:compare_monom
   in
   L.map (cross_lists poly_monoms advK_monomials) ~f:(fun (m1,m2) -> mult_monom m1 m2)

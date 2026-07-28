@@ -134,8 +134,9 @@ let unfold_hvars conj unfolded_hvars lcombs =
   let unfold h used =
     let expression =
       match h.hv_gname, lcombs with
-      | G1, (Some p, _) -> p
-      | G2, (_, Some p) -> p
+      | G1, (Some p, _, _) -> p
+      | G2, (_, Some p, _) -> p
+      | GT, (_, _, Some p) -> p
       | _ -> assert false
     in
     let old_parameters = Set.to_list (get_atoms_poly expression) |> L.filter ~f:is_param
@@ -185,7 +186,7 @@ let unfold_hvars conj unfolded_hvars lcombs =
 
 (* ** Automatic Algorithm *)
 
-let rec automatic_algorithm (goals : proof_branch list) (advK : advK) (full_extraction : bool) (lcombs : poly option * poly option) =
+let rec automatic_algorithm (goals : proof_branch list) (advK : advK) (full_extraction : bool) (lcombs : poly option * poly option * poly option) =
   if (L.length goals) = 0 then true
   else if L.length goals > 100 then
     let current_branch = L.hd_exn goals in

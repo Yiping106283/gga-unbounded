@@ -13,6 +13,7 @@ open Wconstrs
 let pp_gname fmt = function
   | G1 -> pp_string fmt "G1"
   | G2 -> pp_string fmt "G2"
+  | GT -> pp_string fmt "GT"
 
 let pp_ivar fmt { name; id } =
   if (id = 0) then F.fprintf fmt "%s" name

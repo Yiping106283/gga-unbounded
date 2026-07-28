@@ -9,7 +9,7 @@ open Util
 
 type inv = NoInv | Inv [@@deriving compare, sexp]
 
-type group_name = G1 | G2[@@deriving compare, sexp]
+type group_name = G1 | G2 | GT[@@deriving compare, sexp]
 
 type group_setting = I | II | III[@@deriving compare, sexp]
 

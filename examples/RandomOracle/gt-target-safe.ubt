@@ -1,0 +1,9 @@
+(* Z is independent of every pairing available to the adversary. *)
+group_setting 3.
+
+sample X,Y,Z.
+
+input [X] in G1.
+input [Y] in G2.
+
+win (U:GT) = (U = Z).

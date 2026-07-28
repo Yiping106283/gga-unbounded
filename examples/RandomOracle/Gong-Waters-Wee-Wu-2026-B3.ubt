@@ -1,0 +1,20 @@
+(* Gong--Waters--Wee--Wu Appendix D, fixed batch bound B = 3. *)
+
+group_setting 3.
+
+sample T,W,A,S,HZ.
+param D,F0,F1,F2,F3.
+
+input [1,T,W,A,W*T,S,S*W*(T-D)] in G1.
+
+input [1,T,T^2,T^3,HZ,
+       A*HZ + W*(F0 + F1*T + F2*T^2 + F3*T^3)] in G2.
+
+random_oracle H(Msg) : G2 unique.
+
+oracle oKey(b0:Fp,b1:Fp,b2:Fp,b3:Fp) =
+  sample H;
+  return [H, A*H + W*(b0 + b1*T + b2*T^2 + b3*T^3)] in G2.
+
+win (U:GT) =
+  (U = S*A*HZ /\ F0 + F1*D + F2*D^2 + F3*D^3 <> 0).
