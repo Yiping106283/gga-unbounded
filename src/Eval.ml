@@ -370,7 +370,7 @@ let knowledge estate =
   in
   let uone = mk_monom [] |> mon2umon in
   let advMsets_init = { sm_glob = [ uone ]; sm_orcl = []; tm_glob = []; tm_orcl = []; } in
-  let oracle_outputs = match estate.es_odefs with | Some od -> od | _ -> assert false in
+  let oracle_outputs = match estate.es_odefs with | Some od -> od | _ -> [] in
   L.fold_left (estate.es_inputs @ oracle_outputs)
    ~init:(advMsets_init, advMsets_init)
    ~f:(fun (advMsets1, advMsets2) (p,group) ->
